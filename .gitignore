@@ -1,0 +1,9 @@
+# dependencies (recreate with: npm install)
+node_modules/
+
+# runtime data: Brave profile (cookies, WhatsApp session), logs, screenshots
+data/
+
+# misc
+*.log
+.env

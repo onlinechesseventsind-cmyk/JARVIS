@@ -1,0 +1,327 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>J.A.R.V.I.S.</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='13' fill='%230a3f8f' stroke='%233fd0ff' stroke-width='2'/%3E%3Ccircle cx='16' cy='16' r='6' fill='%239fe8ff'/%3E%3C/svg%3E" />
+<style>
+  :root { --cyan:#3fd0ff; --blue:#1b7fff; --bg:#03060e; --dim:#6f8aa6; --text:#dcefff; --amber:#ffb347; }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body {
+    background: radial-gradient(circle at 50% 22%, #0a1c33 0%, #040913 48%, #01030a 100%);
+    color: var(--text); font-family: "Segoe UI", system-ui, sans-serif; overflow: hidden;
+    display: flex; flex-direction: column;
+  }
+  header { text-align: center; padding: 18px 12px 4px; }
+  h1 { margin: 0; font-size: 22px; letter-spacing: 8px; font-weight: 600; color: #bfe9ff;
+       text-shadow: 0 0 18px rgba(63,208,255,.55); }
+  .sub { font-size: 11px; letter-spacing: 3px; color: var(--dim); margin-top: 4px; text-transform: uppercase; }
+
+  .stage { display: flex; flex-direction: column; align-items: center; padding: 10px 18px 0; }
+  .orb-wrap { position: relative; width: 150px; height: 150px; display: grid; place-items: center; cursor: pointer; user-select: none; }
+  .ring { position: absolute; border-radius: 50%; border: 1px solid rgba(63,208,255,.25); inset: 0; }
+  .ring.r2 { inset: 14px; border-color: rgba(63,208,255,.35); border-style: dashed; animation: spin 14s linear infinite; }
+  .ring.r3 { inset: 28px; border-color: rgba(63,208,255,.2); }
+  .orb {
+    width: 78px; height: 78px; border-radius: 50%;
+    background: radial-gradient(circle at 35% 30%, #9fe8ff 0%, #2aa8ff 35%, #0a3f8f 70%, #04122b 100%);
+    box-shadow: 0 0 22px rgba(63,208,255,.55), inset 0 0 18px rgba(255,255,255,.25);
+    transition: transform .25s, box-shadow .25s, filter .25s; position: relative; z-index: 2;
+  }
+  body.state-listening .orb { animation: pulse 1.6s ease-in-out infinite; box-shadow: 0 0 46px rgba(63,208,255,.9), 0 0 110px rgba(63,208,255,.35), inset 0 0 20px rgba(255,255,255,.35); }
+  body.state-listening .ring.r1 { animation: ripple 2.2s ease-out infinite; }
+  body.state-listening .ring.r3 { border-color: rgba(63,208,255,.55); }
+  body.state-idle .orb { filter: saturate(.45) brightness(.8); }
+  body.state-thinking .orb { background: radial-gradient(circle at 35% 30%, #ffe0b3 0%, #ffb347 40%, #a55b00 80%); box-shadow: 0 0 42px rgba(255,179,71,.85), 0 0 90px rgba(255,179,71,.3); animation: pulse 0.9s ease-in-out infinite; }
+  body.state-thinking .ring.r2 { border-color: rgba(255,179,71,.5); animation-duration: 3s; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  @keyframes pulse { 0%,100% { transform: scale(1); } 50% { transform: scale(1.09); } }
+  @keyframes ripple { 0% { transform: scale(.85); opacity: .8; } 100% { transform: scale(1.35); opacity: 0; } }
+
+  #stateLabel { margin-top: 6px; font-size: 12px; letter-spacing: 3px; text-transform: uppercase; color: var(--cyan); min-height: 16px; }
+  body.state-thinking #stateLabel { color: var(--amber); }
+  body.state-idle #stateLabel { color: var(--dim); }
+
+  #hint { min-height: 30px; text-align: center; font-size: 12px; color: #ffb0b0; padding: 4px 22px 0; line-height: 1.35; }
+
+  #interim { width: 100%; max-width: 520px; min-height: 34px; margin: 6px auto 0; text-align: center; font-size: 15px; color: #9fd8ff; font-style: italic; }
+
+  .log { flex: 1; overflow-y: auto; width: 100%; max-width: 560px; margin: 8px auto 0; padding: 4px 18px 10px; display: flex; flex-direction: column; gap: 8px; scrollbar-width: thin; scrollbar-color: #123a5a transparent; }
+  .msg { max-width: 88%; padding: 8px 12px; border-radius: 12px; font-size: 13.5px; line-height: 1.4; white-space: pre-wrap; word-break: break-word; animation: fadein .2s ease; }
+  .msg.user { align-self: flex-end; background: rgba(27,127,255,.22); border: 1px solid rgba(63,208,255,.3); color: #dbeeff; border-bottom-right-radius: 4px; }
+  .msg.jarvis { align-self: flex-start; background: rgba(10,32,56,.75); border: 1px solid rgba(63,208,255,.2); color: #cfeeff; border-bottom-left-radius: 4px; }
+  .msg.jarvis::before { content: "JARVIS"; display: block; font-size: 9px; letter-spacing: 2px; color: var(--cyan); margin-bottom: 2px; }
+  .msg.ignored { align-self: center; background: transparent; color: #4f6b85; font-size: 11.5px; padding: 2px 8px; }
+  @keyframes fadein { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+
+  footer { width: 100%; max-width: 560px; margin: 0 auto; padding: 8px 18px 14px; display: flex; flex-direction: column; gap: 8px; }
+  .row { display: flex; gap: 8px; }
+  #cmd { flex: 1; background: rgba(8,22,40,.85); border: 1px solid rgba(63,208,255,.28); color: var(--text); border-radius: 22px; padding: 10px 16px; font-size: 13.5px; outline: none; }
+  #cmd:focus { border-color: var(--cyan); box-shadow: 0 0 12px rgba(63,208,255,.25); }
+  #send { background: linear-gradient(135deg, #1b7fff, #3fd0ff); border: none; color: #02101f; font-weight: 700; border-radius: 22px; padding: 0 18px; cursor: pointer; font-size: 13px; }
+  #send:disabled { opacity: .5; cursor: default; }
+  .opts { display: flex; justify-content: space-between; align-items: center; font-size: 11.5px; color: var(--dim); }
+  .opts label { display: flex; align-items: center; gap: 6px; cursor: pointer; user-select: none; }
+  .opts input { accent-color: #3fd0ff; }
+  #kbd { font-size: 11px; color: #3a5a78; text-align: center; }
+  .hidden { display: none !important; }
+</style>
+</head>
+<body class="state-idle">
+  <header>
+    <h1>J.A.R.V.I.S.</h1>
+    <div class="sub">Just A Rather Very Intelligent System</div>
+  </header>
+
+  <div class="stage">
+    <div class="orb-wrap" id="orb" title="Click to start / stop listening">
+      <div class="ring r1"></div><div class="ring r2"></div><div class="ring r3"></div>
+      <div class="orb"></div>
+    </div>
+    <div id="stateLabel">OFFLINE</div>
+    <div id="hint"></div>
+    <div id="interim"></div>
+  </div>
+
+  <div class="log" id="log"></div>
+
+  <footer>
+    <div class="row">
+      <input id="cmd" type="text" placeholder="Type a command, e.g. open youtube and search lofi songs" autocomplete="off" />
+      <button id="send">SEND</button>
+    </div>
+    <div class="opts">
+      <label><input type="checkbox" id="wakeToggle" /> Require “Jarvis” wake word</label>
+      <span id="engineInfo">engine: —</span>
+    </div>
+    <div id="kbd"></div>
+  </footer>
+
+<script>
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const orb = $('orb'), stateLabel = $('stateLabel'), hintEl = $('hint'), interimEl = $('interim');
+  const logEl = $('log'), cmdEl = $('cmd'), sendBtn = $('send'), wakeToggle = $('wakeToggle'), engineInfo = $('engineInfo');
+
+  let cfg = { wakeWord: 'jarvis', language: 'en-US' };
+  let recog = null;
+  let wantListening = false;   // user wants the mic on
+  let recogActive = false;     // recognition instance currently started
+  let busy = false;            // a command is being processed
+  let restartTimer = null;
+  let netFailures = 0;
+
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  const greetingRe = /^(?:hello|hi+|hey+|helo+|yo|namaste|good\s+(?:morning|afternoon|evening))(?:\s+(?:jarvis|there))?$/i;
+
+  function setState(state, label) {
+    document.body.className = 'state-' + state;
+    stateLabel.textContent = label || { idle: 'OFFLINE', listening: 'LISTENING', thinking: 'WORKING' }[state];
+  }
+  function setHint(text) { hintEl.textContent = text || ''; }
+
+  function addMsg(kind, text) {
+    const div = document.createElement('div');
+    div.className = 'msg ' + kind;
+    div.textContent = text;
+    logEl.appendChild(div);
+    while (logEl.children.length > 30) logEl.removeChild(logEl.firstChild);
+    logEl.scrollTop = logEl.scrollHeight;
+  }
+
+  function stripWake(text) {
+    const wake = (cfg.wakeWord || 'jarvis').replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const re = new RegExp('^(?:(?:hey|ok|okay|yo|hi|hello)\\s+)?' + wake + '\\b[\\s,!.:-]*', 'i');
+    const m = text.match(re);
+    if (!m) return null;
+    return text.slice(m[0].length).trim();
+  }
+
+  async function sendCommand(text, { via = 'voice' } = {}) {
+    text = String(text || '').trim();
+    if (!text || busy) return;
+    busy = true;
+    setState('thinking', 'WORKING…');
+    interimEl.textContent = '';
+    addMsg('user', text);
+
+    // Pause the mic while JARVIS thinks / speaks (prevents it from hearing itself).
+    stopRecognitionInstance();
+    try {
+      const res = await fetch('/api/command', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text }),
+      });
+      const data = await res.json();
+      const reply = data.reply || data.error || 'No response.';
+      addMsg('jarvis', reply);
+      if (data.stopListening) { wantListening = false; }
+    } catch (e) {
+      addMsg('jarvis', 'Connection problem: is the JARVIS server running?');
+      setHint('Cannot reach the local server on port ' + (cfg.port || 7777) + '.');
+    }
+    busy = false;
+    interimEl.textContent = '';
+    if (wantListening) { setState('listening'); scheduleRestart(200); } else setState('idle');
+  }
+
+  function handleUtterance(text, confidence) {
+    text = text.trim();
+    if (!text) return;
+    const requireWake = wakeToggle.checked;
+    let cmd = stripWake(text);
+    if (cmd === '') {
+      // Wake word said alone ("Jarvis") → greet.
+      cmd = 'hello';
+    } else if (cmd === null) {
+      // No wake word found. Allow bare greetings and stop phrases, or everything if wake word is off.
+      if (!requireWake || greetingRe.test(text) || /^(?:stop listening|stop|goodbye|bye|shut ?down)$/i.test(text)) cmd = text;
+      else {
+        addMsg('ignored', 'ignored — say “' + (cfg.wakeWord || 'jarvis') + '” first, or untick “Require wake word”: ' + text);
+        return;
+      }
+    }
+    // "hello jarvis" (wake word at the end) → plain greeting
+    if (cmd === text && /^(?:hello|hi+|hey+|helo+)\s+jarvis$/i.test(text)) cmd = 'hello';
+    sendCommand(cmd, { via: 'voice' });
+  }
+
+  function stopRecognitionInstance() {
+    clearTimeout(restartTimer);
+    if (recog) {
+      const r = recog; recog = null;
+      try { r.abort(); } catch {}
+    }
+    recogActive = false;
+  }
+
+  function scheduleRestart(delay) {
+    clearTimeout(restartTimer);
+    restartTimer = setTimeout(startRecognition, delay);
+  }
+
+  function startRecognition() {
+    if (!SR) return;
+    if (!wantListening || busy || recogActive) return;
+    clearTimeout(restartTimer);
+    const r = new SR();
+    r.lang = cfg.language || 'en-US';
+    r.continuous = true;
+    r.interimResults = true;
+    r.maxAlternatives = 1;
+    recog = r;
+
+    r.onstart = () => {
+      recogActive = true; netFailures = 0;
+      if (!busy && wantListening) { setState('listening'); setHint(''); }
+    };
+    r.onresult = (ev) => {
+      let interim = '';
+      for (let i = ev.resultIndex; i < ev.results.length; i++) {
+        const res = ev.results[i];
+        const txt = res[0].transcript;
+        if (res.isFinal) {
+          interimEl.textContent = '';
+          const conf = res[0].confidence;
+          if (!busy) handleUtterance(txt, conf);
+        } else {
+          interim += txt;
+        }
+      }
+      if (interim && !busy) interimEl.textContent = '“' + interim.trim() + '”';
+    };
+    r.onerror = (ev) => {
+      const err = ev.error;
+      if (err === 'no-speech' || err === 'aborted') return;
+      if (err === 'not-allowed' || err === 'service-not-allowed') {
+        wantListening = false;
+        setState('idle');
+        setHint('Microphone blocked. Click the lock/settings icon in Chrome\'s address bar, allow Microphone, then click the orb again.');
+      } else if (err === 'audio-capture') {
+        setHint('No microphone found. Check that a mic is connected and set as the default input device.');
+      } else if (err === 'network') {
+        netFailures++;
+        setHint('Speech recognition needs internet (Chrome uses Google\'s free speech service). Retrying…');
+      } else {
+        setHint('Speech recognition error: ' + err);
+      }
+    };
+    r.onend = () => {
+      if (recog === r) { recog = null; recogActive = false; }
+      if (wantListening && !busy) {
+        // Chrome ends continuous sessions after silence; restart automatically.
+        scheduleRestart(netFailures ? Math.min(8000, 800 * netFailures) : 250);
+      } else if (!busy) {
+        setState('idle');
+      }
+    };
+    try { r.start(); }
+    catch (e) { recogActive = false; scheduleRestart(400); }
+  }
+
+  function toggleListening() {
+    if (!SR) return;
+    if (wantListening) {
+      wantListening = false;
+      stopRecognitionInstance();
+      if (!busy) setState('idle');
+      setHint('');
+    } else {
+      wantListening = true;
+      setHint('');
+      startRecognition();
+    }
+  }
+
+  orb.addEventListener('click', toggleListening);
+
+  // --- wake word preference ---
+  const kbdEl = $('kbd');
+  function updateTip() {
+    kbdEl.textContent = wakeToggle.checked
+      ? 'Tip: wake word is ON — say “Jarvis, open YouTube and search …” or just “Hello Jarvis”'
+      : 'Tip: wake word is OFF — just say “Hello” or “Open YouTube and search …”';
+  }
+  wakeToggle.addEventListener('change', () => {
+    try { localStorage.setItem('jarvisWake', wakeToggle.checked ? '1' : '0'); } catch {}
+    updateTip();
+  });
+
+  // --- text input ---
+  sendBtn.addEventListener('click', () => {
+    const text = cmdEl.value.trim();
+    if (!text) return;
+    cmdEl.value = '';
+    sendCommand(text, { via: 'text' });
+  });
+  cmdEl.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') { e.preventDefault(); sendBtn.click(); }
+  });
+
+  // --- init ---
+  (async () => {
+    try {
+      const r = await fetch('/api/config');
+      cfg = { ...cfg, ...(await r.json()) };
+    } catch {}
+    engineInfo.textContent = SR ? 'engine: Chrome Web Speech (free)' : 'engine: typing only';
+
+    if (!SR) {
+      setState('idle');
+      setHint('Voice recognition is not available in this browser' + (navigator.brave ? ' (Brave blocks Chrome\'s free speech service)' : '') +
+        '. Open JARVIS in Google Chrome to talk — typed commands below still work here.');
+    } else {
+      setState('idle', 'CLICK THE ORB TO START');
+      try { wakeToggle.checked = localStorage.getItem('jarvisWake') === '1'; } catch { wakeToggle.checked = false; }
+      updateTip();
+      addMsg('jarvis', 'Hello sir, JARVIS is ready. Click the orb and say “Hello” or “Open YouTube and search lofi songs”.');
+    }
+    cmdEl.focus({ preventScroll: true });
+  })();
+})();
+</script>
+</body>
+</html>
